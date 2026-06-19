@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Mapeamento de Descritores Prioritários</title>
+    <style>
+        :root {
+            --cor-q1: #e8f8f5;
+            --cor-q2: #ebf5fb;
+            --cor-q3: #fef9e7;
+            --cor-atencao: #f9e79f;
+            --cor-f1: #f9d5d1;
+            --cor-f2: #f1948a;
+            --cor-f3: #c0392b;
+            --cor-texto: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fa;
+            color: var(--cor-texto);
+        }
+
+        .titulo-principal {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .painel-controles {
+            flex: 0 0 320px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .campo-grupo {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        input[type="text"], input[type="number"] {
+            padding: 8px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+        }
+
+        button {
+            padding: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.9; }
+
+        .btn-adicionar { background-color: #2ecc71; color: white; }
+        .btn-editar { background-color: #3498db; color: white; flex: 1; }
+        .btn-apagar { background-color: #e74c3c; color: white; flex: 1; }
+        .btn-apagar-tudo { background-color: #922b21; color: white; }
+        .btn-relatorio { background-color: #9b59b6; color: white; padding: 15px; font-size: 16px; margin-top: auto; }
+
+        .lista-box {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            height: 150px;
+            overflow-y: auto;
+            padding: 5px;
+            background: #fafafa;
+        }
+
+        .item-ponto {
+            padding: 6px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .item-ponto.selecionado {
+            background-color: #d6eaf8;
+            font-weight: bold;
+        }
+
+        .painel-grafico {
+            flex: 1;
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .wrapper-canvas {
+            position: relative;
+            display: inline-block;
+        }
+
+        canvas {
+            border: 2px solid #2c3e50;
+            background-color: white;
+        }
+
+        .rotulo-eixo-y {
+            position: absolute;
+            left: -40px;
+            top: 50%;
+            font-weight: bold;
+            font-size: 12px;
+            transform: rotate(-90deg) translateX(50%);
+            transform-origin: left center;
+            white-space: nowrap;
+        }
+
+        .rotulo-eixo-x {
+            text-align: center;
+            margin-top: 8px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center; align-items: center;
+            z-index: 1000;
+        }
+        .modal-conteudo {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Área do Relatório */
+        #secao-relatorio {
+            display: none;
+            background: white;
+            margin-top: 30px;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #ddd;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 25px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px 10px;
+            text-align: center;
+        }
+        th { color: white; font-weight: bold; }
+
+        /* REGRAS CORRIGIDAS PARA IMPRESSÃO IDENTICA À TELA */
+        @media print {
+            /* Oculta tudo que não faz parte do relatório */
+            body > *:not(#secao-relatorio) {
+                display: none !important;
+            }
+            
+            body, #secao-relatorio {
+                background: transparent !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                display: block !important;
+            }
+
+            /* Força a renderização correta das tabelas e cores de fundo */
+            table {
+                display: table !important;
+                width: 100% !important;
+                border-collapse: collapse !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            thead { display: table-header-group !important; }
+            tbody { display: table-row-group !important; }
+            tr { 
+                display: table-row !important;
+                page-break-inside: avoid !important;
+            }
+            th, td { 
+                display: table-cell !important; 
+                padding: 10px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            
+            .btn-imprimir { 
+                display: none !important; 
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="titulo-principal">Mapeamento Espacial de Descritores</h1>
+
+    <div class="container">
+        <!-- Painel de Controles -->
+        <div class="painel-controles">
+            <div class="campo-grupo">
+                <label>Nome do Relatório / Turma:</label>
+                <input type="text" id="nome-relatorio" placeholder="Ex: 4º ano - 2026">
+            </div>
+
+            <hr style="width:100%; border:0; border-top:1px solid #eee; margin: 5px 0;">
+            <h3 style="margin:0;">Inserir Novo Ponto</h3>
+
+            <div class="campo-grupo">
+                <label>Identificador:</label>
+                <input type="text" id="ponto-id">
+            </div>
+            <div class="campo-grupo">
+                <label>Nível Estruturante (X):</label>
+                <input type="number" id="ponto-x" step="0.1" min="0" max="10" value="5.0">
+            </div>
+            <div class="campo-grupo">
+                <label>Rendimento % (Y):</label>
+                <input type="number" id="ponto-y" min="0" max="100" value="50">
+            </div>
+
+            <button class="btn-adicionar" onclick="adicionarPorBotao()">Adicionar Coordenadas</button>
+
+            <div style="display:flex; gap:5px;">
+                <button class="btn-editar" onclick="abrirModalEditar()">Editar</button>
+                <button class="btn-apagar" onclick="apagarSelecionado()">Apagar</button>
+            </div>
+            <button class="btn-apagar-tudo" onclick="apagarTudo()">⚠️ Apagar Tudo</button>
+
+            <label style="font-size:14px; font-weight:bold; margin-top:5px;">Pontos Mapeados:</label>
+            <div class="lista-box" id="lista-pontos"></div>
+
+            <button class="btn-relatorio" onclick="gerarRelatorio()">📊 Gerar Relatório Completo</button>
+        </div>
+
+        <!-- Área do Gráfico -->
+        <div class="painel-grafico">
+            <div class="wrapper-canvas">
+                <div class="rotulo-eixo-y">RENDIMENTO (%)</div>
+                <canvas id="graficoCanvas" width="500" height="500"></canvas>
+                <div class="rotulo-eixo-x">NÍVEL ESTRUTURANTE</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Edição -->
+    <div class="modal" id="modal-editar">
+        <div class="modal-conteudo">
+            <h3 style="margin:0;" id="modal-titulo">Editar Ponto</h3>
+            <div class="campo-grupo">
+                <label>Nível Estruturante (X):</label>
+                <input type="number" id="edit-x" step="0.1" min="0" max="10">
+            </div>
+            <div class="campo-grupo">
+                <label>Rendimento % (Y):</label>
+                <input type="number" id="edit-y" min="0" max="100">
+            </div>
+            <div style="display:flex; gap:10px; margin-top:5px;">
+                <button style="background:#ccc; flex:1;" onclick="fecharModalEditar()">Cancelar</button>
+                <button style="background:#2ecc71; color:white; flex:1;" onclick="salvarEdicaoModal()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Área Oculta do Relatório Gerado -->
+    <div id="secao-relatorio"></div>
+
+<script>
+    const canvas = document.getElementById('graficoCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    let pontos = {};
+    let contadorPontos = 1;
+    let idSelecionado = null;
+    let arrastandoId = null;
+
+    const cores = {
+        q1: "#e8f8f5", q2: "#ebf5fb", q3: "#fef9e7", laranja: "#f9e79f",
+        f1: "#f9d5d1", f2: "#f1948a", f3: "#c0392b"
+    };
+
+    function sugerirProximoId() {
+        document.getElementById('ponto-id').value = "D" + String(contadorPontos).padStart(2, '0');
+    }
+
+    function converterValoresParaPixels(x, y) {
+        let px = (x / 10.0) * 500;
+        let py = ((100 - y) / 100.0) * 500;
+        return { px, py };
+    }
+
+    function converterPixelsParaValores(px, py) {
+        let x = Math.min(10, Math.max(0, parseFloat(((px / 500.0) * 10).toFixed(1))));
+        let y = Math.min(100, Math.max(0, Math.round(100 - ((py / 500.0) * 100))));
+        return { x, y };
+    }
+
+    function desenharBackground() {
+        ctx.clearRect(0, 0, 500, 500);
+
+        ctx.fillStyle = cores.q2; ctx.fillRect(0, 0, 250, 250);
+        ctx.fillStyle = cores.q1; ctx.fillRect(250, 0, 250, 250);
+        ctx.fillStyle = cores.laranja; ctx.fillRect(250, 225, 250, 250);
+        ctx.fillStyle = cores.q3; ctx.fillRect(0, 250, 250, 250);
+
+        ctx.fillStyle = cores.f1; ctx.beginPath();
+        ctx.moveTo(250, 250); ctx.lineTo(425, 250); ctx.lineTo(250, 425); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = cores.f2; ctx.beginPath();
+        ctx.moveTo(250, 425); ctx.lineTo(425, 250); ctx.lineTo(500, 250); ctx.lineTo(500, 325); ctx.lineTo(325, 500); ctx.lineTo(250, 500); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = cores.f3; ctx.beginPath();
+        ctx.moveTo(325, 500); ctx.lineTo(500, 325); ctx.lineTo(500, 500); ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = "#2c3e50"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(250, 0); ctx.lineTo(250, 500); ctx.moveTo(0, 250); ctx.lineTo(500, 250); ctx.stroke();
+
+        ctx.strokeStyle = "#9e2a2b"; ctx.beginPath(); ctx.moveTo(250, 425); ctx.lineTo(425, 250); ctx.stroke();
+        ctx.strokeStyle = "#781e1f"; ctx.beginPath(); ctx.moveTo(325, 500); ctx.lineTo(500, 325); ctx.stroke();
+
+        ctx.strokeStyle = "#bdc3c7"; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+        for(let i = 1; i < 10; i++) {
+            if(i !== 5) {
+                ctx.beginPath(); ctx.moveTo(0, i * 50); ctx.lineTo(500, i * 50); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(i * 50, 0); ctx.lineTo(i * 50, 500); ctx.stroke();
+            }
+        }
+        ctx.setLineDash([]);
+
+        ctx.font = "bold 14px Arial"; ctx.fillStyle = "#2980b9"; ctx.fillText("Monitoramento", 60, 130);
+        ctx.fillStyle = "#27ae60"; ctx.fillText("Consolidado", 310, 130);
+        ctx.fillStyle = "#d4ac0d"; ctx.fillText("Intervenção", 70, 380);
+        ctx.fillStyle = "#ffffff"; ctx.fillText("Prioridade", 320, 380);
+
+        ctx.font = "bold 9px Arial"; ctx.fillStyle = "#333";
+        for(let i = 0; i <= 10; i++) {
+            ctx.fillText(i, i * 50 + 2, 494);
+            if(i > 0 && i < 10) ctx.fillText((100 - i*10) + "%", 5, i * 50 - 5);
+        }
+
+        for (let id in pontos) {
+            let { px, py } = converterValoresParaPixels(pontos[id].x, pontos[id].y);
+            ctx.fillStyle = "#2c3e50"; ctx.strokeStyle = "white"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            
+            ctx.font = "bold 11px Arial"; ctx.fillStyle = "#2c3e50";
+            ctx.fillText(id, px + 10, py - 5);
+        }
+    }
+
+    function atualizarListaVisual() {
+        const containerLista = document.getElementById('lista-pontos');
+        containerLista.innerHTML = '';
+        let chavesOrdenadas = Object.keys(pontos).sort();
+        
+        chavesOrdenadas.forEach(id => {
+            let div = document.createElement('div');
+            div.className = 'item-ponto' + (id === idSelecionado ? ' selecionado' : '');
+            div.innerText = `${id} -> X: ${pontos[id].x} | Y: ${pontos[id].y}%`;
+            div.onclick = () => {
+                idSelecionado = id;
+                atualizarListaVisual();
+                desenharBackground();
+            };
+            containerLista.appendChild(div);
+        });
+    }
+
+    function adicionarPorBotao() {
+        let id = document.getElementById('ponto-id').value.trim();
+        let x = parseFloat(document.getElementById('ponto-x').value);
+        let y = parseFloat(document.getElementById('ponto-y').value);
+
+        if(!id || isNaN(x) || isNaN(y) || x < 0 || x > 10 || y < 0 || y > 100) {
+            alert("Valores inválidos."); return;
+        }
+
+        pontos[id] = { x, y };
+        contadorPontos++;
+        sugerirProximoId();
+        atualizarListaVisual();
+        desenharBackground();
+    }
+
+    function apagarSelecionado() {
+        if(!idSelecionado) { alert("Selecione um ponto na lista para apagar."); return; }
+        delete pontos[idSelecionado];
+        idSelecionado = null;
+        atualizarListaVisual();
+        desenharBackground();
+    }
+
+    function apagarTudo() {
+        if(Object.keys(pontos).length === 0) return;
+        if(confirm("Deseja apagar todos os pontos?")) {
+            pontos = {}; contadorPontos = 1; idSelecionado = null;
+            sugerirProximoId(); atualizarListaVisual(); desenharBackground();
+        }
+    }
+
+    function abrirModalEditar() {
+        if(!idSelecionado) { alert("Selecione um ponto para editar."); return; }
+        document.getElementById('modal-titulo').innerText = "Editar " + idSelecionado;
+        document.getElementById('edit-x').value = pontos[idSelecionado].x;
+        document.getElementById('edit-y').value = pontos[idSelecionado].y;
+        document.getElementById('modal-editar').style.display = 'flex';
+    }
+
+    function fecharModalEditar() { document.getElementById('modal-editar').style.display = 'none'; }
+
+    function salvarEdicaoModal() {
+        let x = parseFloat(document.getElementById('edit-x').value);
+        let y = parseFloat(document.getElementById('edit-y').value);
+        if(isNaN(x) || isNaN(y) || x < 0 || x > 10 || y < 0 || y > 100) {
+            alert("Valores inválidos."); return;
+        }
+        pontos[idSelecionado] = { x, y: Math.round(y) };
+        fecharModalEditar(); atualizarListaVisual(); desenharBackground();
+    }
+
+    canvas.addEventListener('mousedown', function(e) {
+        let rect = canvas.getBoundingClientRect();
+        let mx = e.clientX - rect.left; let my = e.clientY - rect.top;
+        
+        for(let id in pontos) {
+            let { px, py } = converterValoresParaPixels(pontos[id].x, pontos[id].y);
+            if(Math.hypot(mx - px, my - py) < 12) {
+                arrastandoId = id; idSelecionado = id;
+                atualizarListaVisual(); return;
+            }
+        }
+
+        let { x, y } = converterPixelsParaValores(mx, my);
+        let novoId = "D" + String(contadorPontos).padStart(2, '0');
+        while(pontos[novoId]) { contadorPontos++; novoId = "D" + String(contadorPontos).padStart(2, '0'); }
+        pontos[novoId] = { x, y };
+        contadorPontos++; idSelecionado = novoId;
+        sugerirProximoId(); atualizarListaVisual(); desenharBackground();
+    });
+
+    canvas.addEventListener('mousemove', function(e) {
+        if(!arrastandoId) return;
+        let rect = canvas.getBoundingClientRect();
+        let { x, y } = converterPixelsParaValores(e.clientX - rect.left, e.clientY - rect.top);
+        pontos[arrastandoId].x = x; pontos[arrastandoId].y = y;
+        atualizarListaVisual(); desenharBackground();
+    });
+
+    window.addEventListener('mouseup', function() { arrastandoId = null; });
+
+    function classificarProcedimento(x, y) {
+        if (x >= 5 && y >= 50) return (y <= 55) ? "Consolidado (ATENÇÃO)" : "Consolidado";
+        if (x < 5 && y >= 50) return "Monitoramento";
+        if (x < 5 && y < 50) return "Intervenção";
+        if (x >= 5 && y < 50) {
+            let limite_sup = 10 * x - 35; let limite_inf = 10 * x - 65;
+            if (y >= limite_sup) return "Prioridade (Faixa 1 - Alerta)";
+            if (y >= limite_inf) return "Prioridade (Faixa 2 - Crítico)";
+            return "Prioridade (Faixa 3 - Urgência Crítica)";
+        }
+        return "Desconhecido";
+    }
+
+    function obterPesoCritico(proc) {
+        if (proc.includes("Faixa 3")) return 1; if (proc.includes("Faixa 2")) return 2;
+        if (proc.includes("Faixa 1")) return 3; if (proc == "Intervenção") return 4;
+        if (proc == "Monitoramento") return 5; if (proc.includes("ATENÇÃO")) return 6;
+        return 7;
+    }
+
+    function gerarRelatorio() {
+        if(Object.keys(pontos).length === 0) { alert("Insira pontos no gráfico primeiro."); return; }
+        
+        let nomeSugerido = document.getElementById('nome-relatorio').value.trim() || "Geral";
+        let quadrantes = { Prioridade: [], Intervencao: [], Monitoramento: [], Consolidado: [] };
+
+        for (let id in pontos) {
+            let proc = classificarProcedimento(pontos[id].x, pontos[id].y);
+            let peso = obterPesoCritico(proc);
+            let item = { id, x: pontos[id].x, y: pontos[id].y, proc, peso };
+
+            if(proc.includes("Prioridade")) quadrantes.Prioridade.push(item);
+            else if(proc == "Intervenção") quadrantes.Intervencao.push(item);
+            else if(proc == "Monitoramento") quadrantes.Monitoramento.push(item);
+            else quadrantes.Consolidado.push(item);
+        }
+
+        quadrantes.Prioridade.sort((a,b) => a.peso - b.peso || b.x - a.x || a.y - b.y);
+        quadrantes.Intervencao.sort((a,b) => b.x - a.x || a.y - b.y);
+        quadrantes.Monitoramento.sort((a,b) => a.y - b.y || b.x - a.x);
+        quadrantes.Consolidado.sort((a,b) => a.peso - b.peso || a.y - b.y || b.x - a.x);
+
+        function criarTabelaHtml(lista, corCabecalho) {
+            if(lista.length === 0) return "<p style='color:#7f8c8d; font-style:italic; margin-bottom:20px; padding-left:10px;'>Nenhum descritor alocado neste quadrante.</p>";
+            let linhas = "";
+            const coresLinha = { 1: "#f5b7b1", 2: "#fadbd8", 3: "#fdebd0", 4: "#fef9e7", 5: "#ebf5fb", 6: "#f9e79f", 7: "#e8f8f5" };
+
+            lista.forEach(item => {
+                linhas += `<tr style="background-color: ${coresLinha[item.peso] || '#fff'};">
+                    <td style="font-weight:bold; color:#2c3e50;">${item.id}</td>
+                    <td>${item.x}</td>
+                    <td>${item.y}%</td>
+                    <td style="font-weight:bold;">${item.proc}</td>
+                </tr>`;
+            });
+
+            return `<table>
+                <thead><tr style="background-color:${corCabecalho};"><th>Identificador</th><th>Nível Estruturante (X)</th><th>Rendimento (Y)</th><th>Procedimento Recomendado</th></tr></thead>
+                <tbody>${linhas}</tbody>
+            </table>`;
+        }
+
+        const dataImg = canvas.toDataURL();
+
+        let htmlFinal = `
+            <h1 style="text-align:center; border-bottom: 2px solid #34495e; padding-bottom: 10px;">Relatório de Mapeamento: ${nomeSugerido}</h1>
+            <button class="btn-imprimir" onclick="window.print()" style="padding:12px 25px; background:#2ecc71; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer; font-size:15px; display:block; margin:20px auto;">🖨️ Imprimir / Salvar como PDF</button>
+            
+            <h2 style="border-left:5px solid #c0392b; padding-left:10px; margin-top:20px; color:#c0392b;">1. Quadrante: Prioridade</h2> 
+            ${criarTabelaHtml(quadrantes.Prioridade, "#c0392b")}
+            
+            <h2 style="border-left:5px solid #d4ac0d; padding-left:10px; margin-top:20px; color:#b58d05;">2. Quadrante: Intervenção</h2> 
+            ${criarTabelaHtml(quadrantes.Intervencao, "#d4ac0d")}
+            
+            <h2 style="border-left:5px solid #2980b9; padding-left:10px; margin-top:20px; color:#2980b9;">3. Quadrante: Monitoramento</h2> 
+            ${criarTabelaHtml(quadrantes.Monitoramento, "#2980b9")}
+            
+            <h2 style="border-left:5px solid #27ae60; padding-left:10px; margin-top:20px; color:#27ae60;">4. Quadrante: Consolidado</h2> 
+            ${criarTabelaHtml(quadrantes.Consolidado, "#27ae60")}
+            
+            <h2 style="margin-top:30px; border-bottom: 1px solid #ddd; padding-bottom: 5px; page-break-before: always;">5. Representação Espacial Cartográfica</h2>
+            <div style="text-align:center; margin-top:15px; display:block;">
+                <div style="display:inline-block; position:relative; background:white; padding: 25px 45px; border:1px solid #ddd;">
+                    <div style="position:absolute; left: 5px; top:50%; transform:rotate(-90deg) translateX(50%); transform-origin:left center; font-weight:bold; font-size:12px; color:#2c3e50;">RENDIMENTO (%)</div>
+                    <img src="${dataImg}" width="500" height="500">
+                    <div style="font-weight:bold; font-size:12px; margin-top:10px; color:#2c3e50;">NÍVEL ESTRUTURANTE</div>
+                </div>
+            </div>
+        `;
+
+        const divRelatorio = document.getElementById('secao-relatorio');
+        divRelatorio.innerHTML = htmlFinal;
+        divRelatorio.style.display = 'block';
+        divRelatorio.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    sugerirProximoId();
+    desenharBackground();
+</script>
+</body>
+</html>
